@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Cây thông Noel 3D bằng ký tự</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500&family=Dancing+Script:wght@500;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #05070d; overflow: hidden; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif; }
+  #stage { position: fixed; inset: 0; line-height: 0; }
+  canvas#view {
+    display: block; touch-action: none; cursor: grab; background: #000;
+    width: 100vw; height: 100vh; height: 100dvh;
+  }
+  canvas#view:active { cursor: grabbing; }
+  /* ---------- man hinh bat dau + nut nhac ---------- */
+  #startWrap { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(ellipse at 50% 40%, #0d1d33 0%, #05070d 70%); transition: opacity .9s ease; cursor: pointer; text-align: center; padding: 20px; }
+  #startWrap.gone { opacity: 0; pointer-events: none; }
+  #startWrap .tree { font-size: clamp(54px, 12vw, 92px); filter: drop-shadow(0 0 22px rgba(120,255,160,.4)); animation: bob2 2.4s ease-in-out infinite; }
+  #startWrap h1 { margin: 0; font: 700 clamp(26px, 6vw, 44px)/1.15 "Playfair Display", Georgia, serif; color: #fde9a8; text-shadow: 0 0 22px rgba(255,200,90,.45); }
+  #startWrap .go { margin-top: 6px; padding: 11px 26px; border-radius: 999px; border: 1.5px solid #f0c75e; color: #fde9a8; background: rgba(240,199,94,.08);
+    font: 500 clamp(14px, 2.4vw, 17px) "Be Vietnam Pro","Segoe UI",sans-serif; letter-spacing: .02em; animation: blink 2.2s ease-in-out infinite; }
+  #startWrap:hover .go { background: rgba(240,199,94,.2); }
+  @keyframes bob2 { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  #muteBtn { position: absolute; right: 14px; bottom: 14px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.2);
+    background: rgba(8,10,20,.55); color: #fff; font-size: 18px; cursor: pointer; line-height: 1; backdrop-filter: blur(4px); z-index: 5; opacity: .75; }
+  #muteBtn:hover { opacity: 1; background: rgba(8,10,20,.8); }
+
+  /* ---------- phong thu ---------- */
+  #envBtn { position: absolute; left: 50%; bottom: 3.2%; transform: translateX(-50%); width: clamp(74px, 11vw, 104px); aspect-ratio: 1.45;
+    border: 0; padding: 0; background: none; cursor: pointer; line-height: 0; filter: drop-shadow(0 6px 14px rgba(0,0,0,.6));
+    opacity: 0; pointer-events: none; transition: opacity 1.6s ease; }
+  #envBtn.ready { opacity: 1; pointer-events: auto; animation: bob 2.6s ease-in-out infinite; }
+  #envBtn:hover { filter: drop-shadow(0 6px 18px rgba(255,120,150,.7)); }
+  #envBtn svg { width: 100%; height: 100%; }
+  #envHint { position: absolute; left: 50%; bottom: calc(3.2% + clamp(74px, 11vw, 104px) / 1.45 + 8px); transform: translateX(-50%); font: 500 clamp(12px,1.5vw,15px) "Be Vietnam Pro","Segoe UI",sans-serif;
+    color: #ffe3ea; background: rgba(8,10,20,.62); padding: 4px 12px; border-radius: 999px; text-shadow: 0 1px 6px #000; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 1.6s ease; }
+  #envHint.ready { animation: blink 2.2s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-6px); } }
+  @keyframes blink { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+
+  #letterWrap { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 18px;
+    background: rgba(3,5,12,.72); backdrop-filter: blur(3px); z-index: 10; opacity: 0; transition: opacity .45s ease; }
+  #letterWrap.show { display: flex; }
+  #letterWrap.in { opacity: 1; }
+  #paper { position: relative; width: min(560px, 94vw); max-height: 88vh; overflow: auto; padding: clamp(24px, 5vw, 44px) clamp(22px, 5vw, 46px) clamp(26px, 4vw, 38px);
+    background: linear-gradient(180deg, #fff8ea 0%, #fbeccd 100%); color: #5a3a2e; border-radius: 6px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.65), inset 0 0 60px rgba(190,140,80,.18);
+    transform: translateY(60px) rotate(-1.5deg) scale(.92); transition: transform .7s cubic-bezier(.2,.9,.25,1.1); }
+  #letterWrap.in #paper { transform: translateY(0) rotate(0) scale(1); }
+  #paper::before { content: ""; position: absolute; inset: 10px; border: 1.5px dashed rgba(200,90,110,.35); border-radius: 4px; pointer-events: none; }
+  #paper h2 { margin: 0 0 14px; font: 700 clamp(22px, 4.4vw, 32px)/1.2 "Dancing Script","Segoe Script","Brush Script MT",cursive; color: #c2415f; }
+  #paper p { margin: 0 0 12px; font: 500 clamp(18px, 3.3vw, 23px)/1.55 "Dancing Script","Segoe Script","Brush Script MT",cursive; }
+  #paper p.sign { text-align: right; margin: 18px 0 0; font-size: clamp(20px, 3.6vw, 26px); color: #c2415f; }
+  #paper p.sign2 { text-align: right; margin: 4px 0 0; font-size: clamp(18px, 3.2vw, 22px); color: #8a5a44; }
+  #paper p.sign { margin-bottom: 0; }
+  #paper .fade, #letterWrap.in #paper .fade { opacity: 1 !important; transform: none !important; transition: none !important; }
+  #paper .fadeOLD { opacity: 0; transform: translateY(8px); transition: opacity .8s ease, transform .8s ease; }
+  #letterWrap.in #paper .fade { opacity: 1; transform: none; }
+  #closeBtn { position: absolute; right: 12px; top: 8px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; font-size: 24px; color: #a5704f; cursor: pointer; z-index: 1; }
+  #closeBtn:hover { background: rgba(194,65,95,.12); color: #c2415f; }
+  #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #9fb0d6; font-size: 15px; background: #05070d; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" width="960" height="959"></canvas>
+  <button id="muteBtn" aria-label="Bật/tắt nhạc" title="Bật/tắt nhạc">🔊</button>
+  <div id="envHint">Có một lá thư gửi đến bạn 💌</div>
+  <button id="envBtn" aria-label="Mở phong thư">
+    <svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="12" width="152" height="94" rx="8" fill="#f6dcc0" stroke="#d9b48f" stroke-width="2"/>
+      <path d="M4 20 L80 70 L156 20" fill="none" stroke="#d9b48f" stroke-width="2"/>
+      <path d="M4 106 L62 56 M156 106 L98 56" stroke="#e6c4a0" stroke-width="2" fill="none"/>
+      <path d="M4 14 Q4 8 12 8 L148 8 Q156 8 156 14 L80 66 Z" fill="#fbe9d2" stroke="#d9b48f" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M80 36 c-6-9-20-3-14 8 c3 6 14 12 14 12 s11-6 14-12 c6-11-8-17-14-8z" fill="#e0405f" stroke="#b92d49" stroke-width="1.5"/>
+    </svg>
+  </button>
+  <div id="loading">Đang dựng cây thông…</div>
+</div>
+
+
+<div id="startWrap">
+  <div class="tree">🎄</div>
+  <h1>Giáng Sinh An Lành</h1>
+  <div class="go">Chạm để bắt đầu ♪</div>
+</div>
+<audio id="bgm" src="nhac-noel.mp3" loop preload="auto"></audio>
+
+<div id="letterWrap" role="dialog" aria-modal="true" aria-label="Lá thư">
+  <div id="paper">
+    <button id="closeBtn" aria-label="Đóng">×</button>
+    <h2 class="fade" style="transition-delay:.35s">Gửi bạn,</h2>
+    <p class="fade" style="transition-delay:.9s">Chúc bạn một mùa Giáng sinh thật vui vẻ, bình yên và ấm áp bên gia đình. Mong rằng những ngày cuối năm sẽ mang đến cho bạn nhiều niềm vui nhỏ, sức khỏe dồi dào và mọi dự định sắp tới đều thuận lợi.</p>
+    <p class="sign fade" style="transition-delay:1.5s">Merry Christmas 🎄</p>
+    <p class="sign2 fade" style="transition-delay:2.0s">— HEX.dev</p>
+  </div>
+</div>
+<script>
+"use strict";
+/* ===========================================================================
+   Luminous 3D Christmas Tree - text-character point cloud (HTML5 canvas)
+   Ban chuyen tu ban Python/Tkinter. Chi can mo file nay bang trinh duyet.
+   Phim tat: chuot keo = xoay, lan chuot = zoom, 1-4 = mau, SPACE = dung,
+             R = phat lai, B = anh sang, S = bao tuyet, C = reset, M = loi chuc
+   =========================================================================== */
+
+// ----------------------------------------------------------------- setup ---
+let W = 960, H = 959, FS = 1;
+const CW = 5, CH = 7;
+let COLS = Math.floor(W / CW), ROWS = Math.floor(H / CH);
+const TREE_H = 2.62, TREE_R = 1.20, BASE_Y = -1.24, TIERS = 5;
+const CAM_DIST = 9.35, TILT_DEFAULT = 0.22, FOCAL = 2250.0;
+
+const K_GROUND = 0, K_TRUNK = 1, K_FOLIAGE = 2, K_GARLAND_A = 3, K_GARLAND_B = 4, K_LIGHT = 5,
+      K_BAUBLE = 6, K_STAR = 7, K_GIFT = 8, K_BOW = 9, K_SPARKLE = 10;
+
+// seeded random (de moi lan mo ra cay giong nhau)
+let _seed = 7;
+function rand() { _seed |= 0; _seed = (_seed + 0x6D2B79F5) | 0; let t = Math.imul(_seed ^ (_seed >>> 15), 1 | _seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+const uni = (a, b) => a + (b - a) * rand();
+function randn() { let u = 0, v = 0; while (u === 0) u = rand(); v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+const clamp = (x, a, b) => x < a ? a : (x > b ? b : x);
+function smoothstep(e0, e1, x) { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); }
+function treeRadius(h) { const frac = (h * TIERS) % 1; return TREE_R * (1 - h) * (0.62 + 0.38 * (1 - frac)); }
+
+// ---------------------------------------------------------------- palettes --
+const PALETTES = {
+  "1": { name: "Classic", sky_top: [3,6,14], sky_bot: [10,19,38], aurora_a: [34,197,94], aurora_b: [56,189,248],
+    snow: [215,232,255], trunk: [122,76,42], foliage_dark: [14,92,30], foliage_bright: [54,218,86],
+    garland_a: [238,46,56], garland_b: [255,208,72], star: [255,224,92], sparkle: [255,226,120],
+    baubles: [[235,48,56],[255,206,68],[68,142,255],[255,120,188],[255,148,44],[176,94,238]],
+    lights: [[255,226,130],[255,102,92],[110,208,255],[130,248,165],[255,178,88]],
+    gifts: [[[152,96,214],[255,206,74]],[[56,174,96],[236,52,58]],[[224,46,54],[255,210,78]],[[58,108,232],[238,58,64]],
+            [[238,122,42],[255,214,84]],[[218,52,72],[255,220,105]],[[42,162,178],[255,206,78]],[[194,72,148],[248,224,150]]] },
+  "2": { name: "Aurora", sky_top: [2,7,13], sky_bot: [7,27,36], aurora_a: [45,212,191], aurora_b: [167,139,250],
+    snow: [204,240,255], trunk: [98,72,62], foliage_dark: [12,88,92], foliage_bright: [62,228,198],
+    garland_a: [168,130,255], garland_b: [125,249,255], star: [225,250,255], sparkle: [155,250,255],
+    baubles: [[125,249,255],[168,130,255],[72,235,175],[244,142,220],[255,232,148],[96,175,255]],
+    lights: [[120,252,238],[196,160,255],[230,255,255],[104,222,255]],
+    gifts: [[[68,156,196],[215,245,255]],[[124,92,208],[125,249,235]],[[38,142,138],[232,220,255]],[[96,132,224],[255,228,145]],
+            [[164,98,198],[148,245,255]],[[48,122,168],[195,165,255]],[[76,178,164],[240,250,255]],[[110,104,186],[130,248,205]]] },
+  "3": { name: "Hearth", sky_top: [11,5,6], sky_bot: [28,13,12], aurora_a: [245,158,11], aurora_b: [220,38,38],
+    snow: [255,238,222], trunk: [118,66,34], foliage_dark: [26,76,26], foliage_bright: [86,176,62],
+    garland_a: [255,196,74], garland_b: [232,62,54], star: [255,230,115], sparkle: [255,212,110],
+    baubles: [[255,204,72],[230,56,48],[255,138,52],[246,228,180],[196,42,62],[255,174,66]],
+    lights: [[255,222,125],[255,168,68],[255,102,72],[255,242,190]],
+    gifts: [[[196,44,48],[255,214,98]],[[212,144,46],[196,42,46]],[[148,54,44],[255,226,136]],[[184,96,48],[255,232,164]],
+            [[112,128,64],[255,206,78]],[[224,78,52],[255,236,178]],[[164,112,58],[236,62,54]],[[134,42,62],[255,210,92]]] },
+  "4": { name: "Frost", sky_top: [5,8,20], sky_bot: [16,29,56], aurora_a: [147,197,253], aurora_b: [224,231,255],
+    snow: [226,240,255], trunk: [106,112,134], foliage_dark: [36,86,138], foliage_bright: [168,220,255],
+    garland_a: [232,244,255], garland_b: [96,176,255], star: [248,252,255], sparkle: [224,244,255],
+    baubles: [[240,248,255],[108,186,255],[172,212,255],[255,224,148],[148,162,255],[204,238,255]],
+    lights: [[238,248,255],[126,204,255],[182,216,255],[255,232,168]],
+    gifts: [[[96,146,218],[242,248,255]],[[158,186,228],[76,132,218]],[[68,108,188],[215,236,255]],[[128,152,214],[255,224,142]],
+            [[184,206,236],[92,154,228]],[[84,134,204],[236,246,255]],[[142,166,222],[255,228,156]],[[108,124,194],[220,240,255]]] },
+};
+
+// deg, dist, (sx,sy,sz), yaw, delay
+const GIFT_LAYOUT = [
+  [195, 1.26, [0.54, 0.42, 0.50],  24, 0.00],
+  [242, 1.10, [0.42, 0.54, 0.42], -16, 0.20],
+  [294, 1.34, [0.58, 0.38, 0.48],  38, 0.40],
+  [344, 1.20, [0.44, 0.34, 0.44],  12, 0.60],
+  [ 32, 1.28, [0.48, 0.44, 0.48], -28, 0.80],
+  [ 82, 1.16, [0.38, 0.30, 0.38],  18, 1.00],
+  [126, 1.30, [0.50, 0.36, 0.44], -38, 1.20],
+  [162, 1.08, [0.36, 0.46, 0.36],   8, 1.40],
+];
+
+// ------------------------------------------------------------ scene build ---
+class Cloud {
+  constructor() { this.P = []; this.C = []; this.T = []; this.K = []; this.PH = []; }
+  add(x, y, z, r, g, b, t0, kind, ph) { this.P.push(x, y, z); this.C.push(r, g, b); this.T.push(t0); this.K.push(kind); this.PH.push(ph); }
+  finish() {
+    return { n: this.T.length, pos: Float32Array.from(this.P), col: Float32Array.from(this.C), t0: Float32Array.from(this.T),
+             kind: Uint8Array.from(this.K), phase: Float32Array.from(this.PH) };
+  }
+}
+
+// sphere surface points; fn(nx,ny,nz) -> [r,g,b]; optional yaw rotation about origin + offset base
+function addSphere(cloud, cx, cy, cz, rad, n, fn, t0, kind, ph, yaw, base) {
+  const c = yaw ? Math.cos(yaw) : 1, s = yaw ? Math.sin(yaw) : 0;
+  for (let i = 0; i < n; i++) {
+    let vx = randn(), vy = randn(), vz = randn();
+    const l = Math.hypot(vx, vy, vz) || 1; vx /= l; vy /= l; vz /= l;
+    let x = cx + vx * rad, y = cy + vy * rad, z = cz + vz * rad;
+    if (yaw) { const xr = c * x + s * z, zr = -s * x + c * z; x = xr; z = zr; }
+    if (base) { x += base[0]; y += base[1]; z += base[2]; }
+    const col = fn(vx, vy, vz);
+    cloud.add(x, y, z, col[0], col[1], col[2], t0, kind, ph);
+  }
+}
+
+function buildScene(pk) {
+  _seed = 7;
+  const pal = PALETTES[pk], cloud = new Cloud();
+  const snowBase = pal.snow;
+
+  // 1. Snow disc with soft shadows; area under each gift is cleared
+  {
+    const n = 42000;
+    for (let i = 0; i < n; i++) {
+      const r = 1.98 * Math.sqrt(rand()), a = rand() * 2 * Math.PI;
+      const x = r * Math.cos(a), z = r * Math.sin(a);
+      const y = BASE_Y - 0.025 + Math.sin(r * 5 + a * 3) * 0.012;
+      const canopyAo = 0.44 + 0.56 * smoothstep(0.15, 1.35, r);
+      let giftAo = 1, keep = true;
+      for (const [deg, dist, size, yaw] of GIFT_LAYOUT) {
+        const ga = deg * Math.PI / 180, gy = yaw * Math.PI / 180, dOut = dist * 1.15;
+        const sx = size[0] * 0.78, sz = size[2] * 0.78;
+        const dx = x - dOut * Math.cos(ga), dz = z - dOut * Math.sin(ga);
+        const lx = dx * Math.cos(gy) - dz * Math.sin(gy), lz = dx * Math.sin(gy) + dz * Math.cos(gy);
+        if (Math.abs(lx) < sx * 0.65 && Math.abs(lz) < sz * 0.65) { keep = false; break; }
+        const gr = Math.max(sx, sz) * 0.82, d = Math.hypot(dx, dz);
+        if (d < gr * 1.35) giftAo = Math.min(giftAo, 0.30 + 0.70 * (d / (gr * 1.35)));
+      }
+      if (!keep) continue;
+      const edge = 1 - smoothstep(1.58, 1.98, r) * 0.52;
+      const shade = (0.74 + rand() * 0.24) * canopyAo * giftAo * edge;
+      const tint = 1 - canopyAo * giftAo;
+      cloud.add(x, y, z, snowBase[0] * shade * (1 - tint * 0.22), snowBase[1] * shade * (1 - tint * 0.10),
+                snowBase[2] * shade * (1 + tint * 0.08), r * 0.30, K_GROUND, a);
+    }
+  }
+
+  // 2. Short trunk (hidden inside canopy, visible only as a root flare)
+  for (let i = 0; i < 720; i++) {
+    const a = rand() * 2 * Math.PI, hf = rand();
+    const flare = hf < 0.14 ? 1 + (0.14 - hf) * 2.2 : 1;
+    const rad = 0.155 * (1 - hf * 0.76) * flare * (0.92 + 0.08 * Math.cos(a * 9));
+    const bark = (0.62 + 0.34 * rand()) * (1 - hf * 0.35);
+    cloud.add(rad * Math.cos(a), BASE_Y + hf * TREE_H * 0.30, rad * Math.sin(a),
+              pal.trunk[0] * bark, pal.trunk[1] * bark, pal.trunk[2] * bark, 0.14 + hf * 1.4, K_TRUNK, a);
+  }
+
+  // 3. Foliage: core volume + spire + 13 whorls of branches with needle sprays
+  const cd = pal.foliage_dark, cb = pal.foliage_bright;
+  const fcol = k => [cd[0] + (cb[0] - cd[0]) * k, cd[1] + (cb[1] - cd[1]) * k, cd[2] + (cb[2] - cd[2]) * k];
+  for (let i = 0; i < 9500; i++) {
+    const hc = Math.pow(rand(), 0.86) * 0.94, ac = rand() * 2 * Math.PI;
+    const lobe = 0.84 + 0.14 * Math.sin(ac * 6 + hc * 11);
+    const shellB = 1 - Math.pow(rand(), 2.2) * 0.72;
+    const rc = 0.06 + treeRadius(hc) * lobe * 0.88 * shellB;
+    const kc = clamp(0.08 + shellB * 0.48 + uni(-0.09, 0.09), 0.05, 0.72), c = fcol(kc);
+    cloud.add(rc * Math.cos(ac), BASE_Y + 0.36 + hc * (TREE_H - 0.38), rc * Math.sin(ac), c[0], c[1], c[2], 0.32 + hc * 2.65, K_FOLIAGE, ac);
+  }
+  for (let i = 0; i < 900; i++) {                       // chop cay noi ngoi sao voi tan la
+    const ht = 0.86 + rand() * 0.14, at = rand() * 2 * Math.PI;
+    const rt = 0.17 * (1 - (ht - 0.86) / 0.14) * Math.sqrt(rand()) + 0.01, c = fcol(uni(0.35, 0.8));
+    cloud.add(rt * Math.cos(at), BASE_Y + 0.36 + ht * (TREE_H - 0.38) + 0.06, rt * Math.sin(at), c[0], c[1], c[2], 3.0, K_FOLIAGE, at);
+  }
+
+  const tips = [];
+  const WHORLS = 13;
+  for (let w = 0; w < WHORLS; w++) {
+    const hw = 0.055 + (w / (WHORLS - 1)) * 0.88;
+    const nBr = Math.max(4, Math.round(8 - hw * 4));
+    const yawOff = w * 2.39996 + uni(-0.14, 0.14);
+    const skirt = 0.76 + 0.30 * (1 - ((hw * TIERS) % 1));
+    const envR = TREE_R * 0.88 * (1 - hw * 0.92) * skirt;
+    for (let b = 0; b < nBr; b++) {
+      const bAng = yawOff + (b / nBr) * 2 * Math.PI + uni(-0.15, 0.15);
+      const bLen = Math.max(0.14, envR * uni(0.76, 1.12));
+      const bY = BASE_Y + 0.36 + hw * (TREE_H - 0.38) + uni(-0.02, 0.02);
+      const droop = 0.09 + (1 - hw) * 0.16 + uni(-0.015, 0.015);
+      const dx = Math.cos(bAng), dz = Math.sin(bAng);
+      const tipD = 0.06 + bLen;
+      tips.push([dx * tipD, bY - droop * Math.sin(Math.PI * 0.80) + 0.058, dz * tipD, hw]);
+      const pairs = Math.max(3, Math.round(8 * (1 - hw * 0.52)));
+      for (let ti = 0; ti < pairs; ti++) {
+        const s = 0.16 + (ti / pairs) * 0.82, dist = 0.06 + s * bLen;
+        const by = bY - droop * Math.sin(s * Math.PI * 0.80) + 0.058 * s * s * s;
+        const bx = dx * dist, bz = dz * dist;
+        const tLen = (0.10 + 0.17 * (1 - hw)) * (1 - s * 0.32) * uni(0.84, 1.16);
+        const sides = ti === pairs - 1 ? [-1, 0, 1] : [-1, 1];
+        for (const side of sides) {
+          const fAng = bAng + side * uni(0.50, 0.70);
+          const fdx = Math.cos(fAng), fdz = Math.sin(fAng), sf = Math.sin(fAng), cf = Math.cos(fAng);
+          const nn = Math.max(20, Math.round(42 * (1 - hw * 0.36)));
+          for (let j = 0; j < nn; j++) {
+            const u = rand(), sr = (0.024 + 0.036 * (1 - u * 0.55)) * (1 - hw * 0.22), th = rand() * 2 * Math.PI;
+            const ny = Math.sin(th) * sr * 0.82, nl = Math.cos(th) * sr;
+            const px = bx + fdx * (u * tLen) - sf * nl, py = by + ny - u * 0.022 + u * u * 0.018, pz = bz + fdz * (u * tLen) + cf * nl;
+            const radOut = clamp(s * 0.72 + u * 0.28, 0, 1), up = clamp(ny / Math.max(0.01, sr) * 0.5 + 0.5, 0, 1);
+            const lk = clamp(0.08 + 0.54 * radOut + 0.38 * up + uni(-0.08, 0.08), 0.04, 1);
+            let c = fcol(lk);
+            if (radOut > 0.65 && up > 0.74 && rand() > 0.62) c = [c[0] * .45 + snowBase[0] * .55, c[1] * .45 + snowBase[1] * .55, c[2] * .45 + snowBase[2] * .55];
+            cloud.add(px, py, pz, c[0], c[1], c[2], 0.38 + hw * 2.75 + s * 0.32, K_FOLIAGE, bAng + s * 2);
+          }
+        }
+      }
+    }
+  }
+
+  // 4. Two diagonal garlands
+  {
+    const n = 1550;
+    [["garland_a", K_GARLAND_A], ["garland_b", K_GARLAND_B]].forEach(([key, kind], strand) => {
+      for (let i = 0; i < n; i++) {
+        const h = 0.09 + (i / (n - 1)) * 0.80;
+        const ang = h * 3.35 * 2 * Math.PI + strand * Math.PI * 1.15;
+        const lobes = Math.max(4, Math.round(7 - h * 3));
+        const swell = Math.sin(ang * lobes + h * 9);
+        const sag = Math.pow(Math.abs(Math.sin(ang * (lobes * 0.5) + h * 4)), 1.35) * (0.082 * (1 - h * 0.45));
+        const r = TREE_R * (1 - h * 0.91) * (0.93 + 0.08 * swell) + uni(-0.015, 0.015);
+        const m = uni(0.72, 1.0), c = pal[key];
+        cloud.add(r * Math.cos(ang), BASE_Y + 0.21 + h * (TREE_H - 0.23) - sag + uni(-0.016, 0.016), r * Math.sin(ang),
+                  c[0] * m, c[1] * m, c[2] * m, 3.25 + (h - 0.09) * 2.1, kind, h * 15 + strand * 2.1);
+      }
+    });
+  }
+
+  // 5. Fairy lights
+  for (let i = 0; i < 190; i++) {
+    let x, y, z, hn;
+    if (i % 2 === 0 && tips.length) {
+      const t = tips[(i * 7) % tips.length]; hn = t[3]; x = t[0] * 1.05; y = t[1] + 0.01; z = t[2] * 1.05;
+    } else {
+      hn = 0.12 + rand() * 0.80; const a = rand() * 2 * Math.PI;
+      const r = TREE_R * 0.90 * (1 - hn * 0.91) * uni(0.82, 1.04);
+      x = r * Math.cos(a); y = BASE_Y + 0.36 + hn * (TREE_H - 0.38) - 0.025; z = r * Math.sin(a);
+    }
+    const c = pal.lights[i % pal.lights.length];
+    cloud.add(x, y, z, c[0], c[1], c[2], 3.55 + hn * 2.0 + rand() * 0.3, K_LIGHT, rand() * 6.28);
+  }
+
+  // 6. Glossy round baubles hanging from branch tips
+  {
+    const elig = tips.filter(t => t[3] >= 0.22 && t[3] <= 0.85);
+    const nB = Math.min(28, elig.length);
+    for (let i = 0; i < nB; i++) {
+      const t = elig[Math.floor((i / nB) * elig.length)];
+      const rad = 0.085 + (i % 3) * 0.009;
+      const cx = t[0] * 1.07, cy = t[1] - rad - 0.062, cz = t[2] * 1.07, t0 = 4.35 + i * 0.075;
+      for (let k = 0; k < 7; k++) cloud.add(cx, cy + rad + 0.006 + k * 0.008, cz, pal.star[0], pal.star[1], pal.star[2], t0, K_BAUBLE, i * 0.5);
+      const bc = pal.baubles[i % pal.baubles.length];
+      addSphere(cloud, cx, cy, cz, rad, 450, (nx, ny, nz) => {
+        const diff = Math.max(0.42, 0.60 + 0.40 * (nx * 0.35 + ny * 0.75 + nz * 0.55));
+        const spec = Math.pow(Math.max(0, nx * 0.45 + ny * 0.72 + nz * 0.53), 10) * 125;
+        return [bc[0] * diff + spec, bc[1] * diff + spec, bc[2] * diff + spec];
+      }, t0, K_BAUBLE, i * 0.5);
+    }
+  }
+
+  // 7. Faceted star topper
+  {
+    const starY = BASE_Y + TREE_H + 0.16, sector = 2 * Math.PI / 5, bs = pal.star;
+    let cnt = 0;
+    while (cnt < 1150) {
+      const sx = uni(-1, 1), sy = uni(-1, 1), ang = Math.atan2(sy, sx), rad = Math.hypot(sx, sy);
+      let rel = (ang - Math.PI / 2 + Math.PI / 5) % sector; if (rel < 0) rel += sector;
+      const signed = rel - Math.PI / 5, d = Math.abs(signed);
+      const bound = 1 + (0.38 - 1) * d / (Math.PI / 5);
+      if (rad <= bound) {
+        const depth = (1 - rad / Math.max(0.1, bound)) * 0.08 + 0.012;
+        const fm = (signed >= 0 ? 0.98 : 0.72) + (1 - d / (Math.PI / 5)) * 0.18;
+        cloud.add(sx * 0.175, starY + sy * 0.175, uni(-depth, depth), bs[0] * fm, bs[1] * fm, bs[2] * fm, 4.15 + rad * 0.25, K_STAR, rad * 4);
+        cnt++;
+      }
+    }
+  }
+
+  // 8. Gift boxes with ribbons and bows
+  {
+    const shades = [0.80, 0.95, 0.66, 1.08, 0.80, 0.95];
+    GIFT_LAYOUT.forEach(([deg, dist, size, yawD, delay], idx) => {
+      const a = deg * Math.PI / 180, yaw = yawD * Math.PI / 180, cy = Math.cos(yaw), sy_ = Math.sin(yaw);
+      const sx = size[0] * 0.78, sy = size[1] * 0.78, sz = size[2] * 0.78, dOut = dist * 1.15;
+      const [color, rib] = pal.gifts[idx % pal.gifts.length];
+      const base = [dOut * Math.cos(a), BASE_Y + sy / 2, dOut * Math.sin(a)];
+      const areas = [sy * sz, sy * sz, sx * sz, sx * sz, sx * sy, sx * sy], tot = areas.reduce((p, c) => p + c, 0);
+      const w = 0.055 * (sx + sz) / 0.8;
+      for (let i = 0; i < 2900; i++) {
+        let q = rand() * tot, f = 0; while (f < 5 && q > areas[f]) { q -= areas[f]; f++; }
+        const p = [uni(-.5, .5) * sx, uni(-.5, .5) * sy, uni(-.5, .5) * sz], size3 = [sx, sy, sz];
+        const axis = f >> 1, sign = (f % 2) ? 1 : -1;
+        p[axis] = sign * size3[axis] / 2;
+        const n0 = axis === 0, n2 = axis === 2;
+        const isRib = (Math.abs(p[0]) < w && !n0) || (Math.abs(p[2]) < w && !n2);
+        const gAo = 0.85 + 0.15 * ((p[1] + sy * 0.5) / sy);
+        const m = uni(0.90, 1.02) * shades[f] * gAo, c = isRib ? rib : color;
+        const x = cy * p[0] + sy_ * p[2] + base[0], z = -sy_ * p[0] + cy * p[2] + base[2];
+        cloud.add(x, p[1] + base[1], z, c[0] * m, c[1] * m, c[2] * m, 5.2 + delay + (p[1] / sy + 0.5) * 0.36 + (isRib ? 0.28 : 0), K_GIFT, idx);
+      }
+      for (const [bx, bz] of [[-0.052, 0], [0.052, 0], [0, -0.048], [0, 0.048]])
+        addSphere(cloud, bx, sy / 2 + 0.032, bz, 0.045, 60, () => rib, 6.15 + delay, K_BOW, idx, yaw, base);
+    });
+  }
+
+  // 9. Rising sparkles
+  for (let i = 0; i < 90; i++) {
+    const h = rand(), a = rand() * 2 * Math.PI, r = treeRadius(h) * (1.16 + rand() * 0.38);
+    cloud.add(r * Math.cos(a), BASE_Y + h * (TREE_H + 0.32), r * Math.sin(a), pal.sparkle[0], pal.sparkle[1], pal.sparkle[2], 1.2 + h * 3.8, K_SPARKLE, rand() * 6.28);
+  }
+  return cloud.finish();
+}
+
+// -------------------------------------------------------------- glyph atlas --
+const GLYPH_ROWS = {
+  "0": [".###.", "#...#", "#..##", "#.#.#", "##..#", "#...#", ".###."],
+  "1": ["..#..", ".##..", "..#..", "..#..", "..#..", "..#..", ".###."],
+  "#": [".#.#.", ".#.#.", "#####", ".#.#.", "#####", ".#.#.", ".#.#."],
+  "$": ["..#..", ".####", "#.#..", ".###.", "..#.#", "####.", "..#.."],
+  "%": ["##..#", "##..#", "...#.", "..#..", ".#...", "#..##", "#..##"],
+  "&": [".##..", "#..#.", "#.#..", ".#...", "#.#.#", "#..#.", ".##.#"],
+  "*": [".....", "#.#.#", ".###.", "#####", ".###.", "#.#.#", "....."],
+  "+": [".....", "..#..", "..#..", "#####", "..#..", "..#..", "....."],
+  "=": [".....", ".....", "#####", ".....", "#####", ".....", "....."],
+  "@": [".###.", "#...#", "#.###", "#.#.#", "#.###", "#....", ".###."],
+};
+// do sang tang dan -> ky tu cang day (giong tranh ASCII): thua -> day
+const RAMP = "+=*10&%$#@";
+const GLM = RAMP.split("").map(ch => { const m = new Uint8Array(CW * CH);
+  GLYPH_ROWS[ch].forEach((row, y) => { for (let x = 0; x < CW; x++) m[y * CW + x] = row[x] === "#" ? 1 : 0; }); return m; });
+const G_STAR = RAMP.indexOf("@"), G_LIGHT = RAMP.indexOf("*"), G_SPARK = RAMP.indexOf("+");
+
+// -------------------------------------------------------------- rendering ---
+const view = document.getElementById("view"), ctx = view.getContext("2d");
+const layerCv = document.createElement("canvas");
+const layerCtx = layerCv.getContext("2d");
+let layerImg, layer32;
+const SKY_W = 120, SKY_H = 120, skyCv = document.createElement("canvas"); skyCv.width = SKY_W; skyCv.height = SKY_H;
+const skyCtx = skyCv.getContext("2d"), skyImg = skyCtx.createImageData(SKY_W, SKY_H);
+
+let cellZ, cellK, cellR, cellG, cellB, cellGid;
+const lightsXY = [];                               // toa do man hinh cua cac den (de ve phat sang)
+
+const BG_STARS = Array.from({ length: 160 }, () => ({ fx: Math.random(), fy: Math.random() * 0.74, ph: Math.random() * 6.28, x: 0, y: 0 }));
+
+// Phu day man hinh: khung ve co cung ti le voi cua so (giu chieu ngan ~960 diem anh, toi da ~1.3 trieu diem)
+function resize() {
+  const vw = Math.max(200, window.innerWidth), vh = Math.max(200, window.innerHeight);
+  let k = 960 / Math.min(vw, vh);
+  if (vw * vh * k * k > 1.3e6) k = Math.sqrt(1.3e6 / (vw * vh));
+  W = Math.round(vw * k); H = Math.round(vh * k);
+  view.width = W; view.height = H; FS = Math.min(W, H) / 960;
+  COLS = Math.floor(W / CW); ROWS = Math.floor(H / CH);
+  layerCv.width = W; layerCv.height = H;
+  layerImg = layerCtx.createImageData(W, H); layer32 = new Uint32Array(layerImg.data.buffer);
+  const n = COLS * ROWS;
+  cellZ = new Float32Array(n); cellK = new Int8Array(n);
+  cellR = new Uint8Array(n); cellG = new Uint8Array(n); cellB = new Uint8Array(n); cellGid = new Uint8Array(n);
+  for (const b of BG_STARS) { b.x = Math.floor(b.fx * W); b.y = Math.floor(b.fy * H); }
+}
+resize(); window.addEventListener("resize", resize);
+
+function drawSky(pal, t) {
+  const d = skyImg.data, top = pal.sky_top, bot = pal.sky_bot;
+  const cx = 0.5 + 0.14 * Math.sin(t * 0.18), cy = 0.24 + 0.04 * Math.cos(t * 0.23);
+  const ca = pal.aurora_a, cb = pal.aurora_b;
+  const ar = ca[0] * 0.65 + cb[0] * 0.35, ag = ca[1] * 0.65 + cb[1] * 0.35, ab = ca[2] * 0.65 + cb[2] * 0.35;
+  let p = 0;
+  for (let y = 0; y < SKY_H; y++) {
+    const yn = y / (SKY_H - 1);
+    for (let x = 0; x < SKY_W; x++) {
+      const xn = x / (SKY_W - 1);
+      const dist2 = ((xn - cx) / 0.42) ** 2 + ((yn - cy) / 0.20) ** 2;
+      const wv = Math.exp(-dist2) * (0.12 + 0.05 * Math.sin(xn * 8 + t * 0.8));
+      d[p++] = clamp(top[0] * (1 - yn) + bot[0] * yn + ar * wv, 0, 255);
+      d[p++] = clamp(top[1] * (1 - yn) + bot[1] * yn + ag * wv, 0, 255);
+      d[p++] = clamp(top[2] * (1 - yn) + bot[2] * yn + ab * wv, 0, 255);
+      d[p++] = 255;
+    }
+  }
+  skyCtx.putImageData(skyImg, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(skyCv, 0, 0, W, H);
+  for (const s of BG_STARS) {
+    const tw = 80 + 115 * (0.5 + 0.5 * Math.sin(t * 2 + s.ph));
+    ctx.fillStyle = `rgb(${tw | 0},${tw | 0},${Math.min(255, tw + 14) | 0})`; ctx.fillRect(s.x, s.y, 2, 2);
+  }
+}
+
+function render(scene, snow, S, pal) {
+  const { t, angle, tilt, zoom } = S;
+  const N = scene.n, P = scene.pos, C = scene.col, T0 = scene.t0, KD = scene.kind, PH = scene.phase;
+  const ca = Math.cos(angle), sa = Math.sin(angle), ct = Math.cos(tilt), st = Math.sin(tilt), F = FOCAL * zoom * FS;
+  const starA = t * 0.75, sCos = Math.cos(starA), sSin = Math.sin(starA);
+  cellZ.fill(-1e9); cellK.fill(-1); lightsXY.length = 0;
+
+  for (let i = 0; i < N; i++) {
+    const t0 = T0[i]; if (t0 > t) continue;
+    const i3 = i * 3, k = KD[i], ph = PH[i];
+    let x = P[i3], y = P[i3 + 1], z = P[i3 + 2], r = C[i3], g = C[i3 + 1], b = C[i3 + 2];
+
+    const dtA = t - t0;
+    if (dtA < 0.55) {                                           // hieu ung "bat len" khi xuat hien
+      const p = dtA / 0.55, q = p - 1, ease = 1 + 2.70158 * q * q * q + 1.70158 * q * q, fade = Math.min(1, p / 0.30);
+      y -= (1 - ease) * 0.20; r *= fade; g *= fade; b *= fade;
+    }
+    const hr = clamp((y - BASE_Y) / TREE_H, 0, 1.15);            // gio nhe
+    const gx = (Math.sin(t * 1.15 - y * 1.1) * 0.032 + Math.cos(t * 2.05 + z * 1.5) * 0.010) * hr;
+    const gz = Math.cos(t * 0.92 - y * 0.85) * 0.020 * hr;
+    let m = 1;
+    switch (k) {
+      case K_FOLIAGE: x += gx + Math.sin(t * 1.9 + y * 2.4 + ph) * 0.008; z += gz; break;
+      case K_GARLAND_A: case K_GARLAND_B: x += gx; z += gz; m = 0.82 + 0.30 * (0.5 + 0.5 * Math.sin(t * 2.9 - ph)); break;
+      case K_LIGHT: { x += gx; z += gz; const wv = 0.5 + 0.5 * Math.sin(t * 3.1 - y * 3.6 + ph * 0.45); m = 0.42 + 0.94 * Math.pow(wv, 1.2); break; }
+      case K_BAUBLE: x += gx + Math.sin(t * 2.2 + ph) * 0.008; z += gz; m = 0.94 + 0.18 * (0.5 + 0.5 * Math.sin(t * 2.0 + ph * 1.1)); break;
+      case K_STAR: { const xr = sCos * x + sSin * z, zr = -sSin * x + sCos * z; x = xr + gx; z = zr + gz; m = 0.88 + 0.16 * Math.sin(t * 2.6 + ph * 0.25); break; }
+      case K_SPARKLE: {
+        const cyc = (t * 0.15 + ph * 0.15915) % 1, an = cyc * 2.4, cs = Math.cos(an), sn = Math.sin(an);
+        const nx = x * cs + z * sn + gx * 0.6, nz = -x * sn + z * cs + gz * 0.6;
+        x = nx; z = nz; y += cyc * 0.58; m = Math.sin(cyc * Math.PI) * (0.5 + 0.5 * Math.sin(t * 5.8 + ph)); break;
+      }
+    }
+    r *= m; g *= m; b *= m;
+
+    // project
+    const xr = ca * x + sa * z, zr = -sa * x + ca * z;
+    const y2 = y * ct - zr * st, z2 = y * st + zr * ct;
+    const kk = F / Math.max(1.5, CAM_DIST - z2);
+    const sx = W / 2 + xr * kk, sy = H / 2 - y2 * kk;
+    const cx = Math.floor(sx / CW), cy = Math.floor(sy / CH);
+    if (cx < 0 || cx >= COLS || cy < 0 || cy >= ROWS) continue;
+    if (k === K_LIGHT && z2 > -0.2) lightsXY.push(sx, sy, r, g, b);
+
+    const zs = (k === K_LIGHT && z2 > -0.2) ? z2 + 0.08 : z2;
+    const cell = cy * COLS + cx;
+    if (zs <= cellZ[cell]) continue;                             // diem gan hon thang
+    cellZ[cell] = zs; cellK[cell] = k;
+    let shade = clamp(0.34 + 0.66 * (z2 + 2.1) / 4.2, 0.28, 1);
+    if (k === K_LIGHT) shade = Math.max(0.68, shade); else if (k === K_BAUBLE) shade = Math.max(0.45, shade);
+    r = clamp(r * shade, 0, 255); g = clamp(g * shade, 0, 255); b = clamp(b * shade, 0, 255);
+    cellR[cell] = r; cellG[cell] = g; cellB[cell] = b;
+    let gid = clamp(Math.floor(Math.max(r, g, b) / 255 * 10), 0, 9);   // ky tu chon theo do sang
+    if (k === K_LIGHT) gid = G_LIGHT; else if (k === K_SPARKLE) gid = G_SPARK; else if (k === K_STAR) gid = G_STAR;
+    cellGid[cell] = gid;
+  }
+
+  // cells -> pixels : net chu sang, nen o chu toi hon cung mau
+  layer32.fill(0);
+  for (let cy = 0; cy < ROWS; cy++) {
+    for (let cx = 0; cx < COLS; cx++) {
+      const cell = cy * COLS + cx; if (cellK[cell] < 0) continue;
+      const r = cellR[cell], g = cellG[cell], b = cellB[cell], mask = GLM[cellGid[cell]];
+      const hi = (255 << 24) | (Math.min(255, (b * 290) >> 8) << 16) | (Math.min(255, (g * 290) >> 8) << 8) | Math.min(255, (r * 290) >> 8);
+      const lo = (255 << 24) | (((b * 80) >> 8) << 16) | (((g * 80) >> 8) << 8) | ((r * 80) >> 8);
+      for (let yy = 0; yy < CH; yy++) {
+        const row = (cy * CH + yy) * W + cx * CW, mrow = yy * CW;
+        for (let xx = 0; xx < CW; xx++) layer32[row + xx] = mask[mrow + xx] ? hi : lo;
+      }
+    }
+  }
+
+  drawSky(pal, t);
+  layerCtx.putImageData(layerImg, 0, 0);
+  ctx.drawImage(layerCv, 0, 0);
+
+  // anh sang den (phat sang mem)
+  if (S.bloom && lightsXY.length) {
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < lightsXY.length; i += 5) {
+      const x = lightsXY[i], y = lightsXY[i + 1], r = Math.min(255, lightsXY[i + 2]) | 0, g = Math.min(255, lightsXY[i + 3]) | 0, b = Math.min(255, lightsXY[i + 4]) | 0;
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, 15);
+      gr.addColorStop(0, `rgba(${r},${g},${b},0.34)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      ctx.fillStyle = gr; ctx.fillRect(x - 15, y - 15, 30, 30);
+    }
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  // tuyet roi
+  const cnt = S.blizzard ? snow.n : Math.floor(snow.n * 0.6);
+  for (let i = 0; i < cnt; i++) {
+    const x = snow.p[i * 3], y = snow.p[i * 3 + 1], z = snow.p[i * 3 + 2];
+    const xr = ca * x + sa * z, zr = -sa * x + ca * z, y2 = y * ct - zr * st, z2 = y * st + zr * ct;
+    const kk = F / Math.max(1.5, CAM_DIST - z2);
+    const v = 235 * clamp(0.40 + 0.60 * (z2 + 3.0) / 6.0, 0.40, 1.0) | 0;
+    ctx.fillStyle = `rgb(${v},${v},${v})`; ctx.fillRect(Math.floor(W / 2 + xr * kk), Math.floor(H / 2 - y2 * kk), 2, 2);
+  }
+}
+
+// ----------------------------------------------------------------- app ------
+const S = { t: 0, angle: 0, tilt: TILT_DEFAULT, zoom: 1, paused: false, bloom: true, blizzard: false, palette: "1", drag: null };
+window.xmas = S;                                                  // de kiem tra / debug
+const snow = { n: 460, p: new Float32Array(460 * 3), fall: new Float32Array(460), ph: new Float32Array(460) };
+for (let i = 0; i < snow.n; i++) {
+  snow.p[i * 3] = uni(-3.4, 3.4); snow.p[i * 3 + 1] = uni(BASE_Y, 2.55); snow.p[i * 3 + 2] = uni(-3.4, 3.4);
+  snow.fall[i] = uni(0.24, 0.78); snow.ph[i] = uni(0, 6.28);
+}
+let scene = buildScene(S.palette);
+
+const letterWrap = document.getElementById("letterWrap"), envBtn = document.getElementById("envBtn"), envHint = document.getElementById("envHint");
+let letterOpen = false, envShown = false;
+const ENV_DELAY = 9;      // giay: doi cay dung xong (~8s) roi phong thu moi hien ra
+// chu chay tung chu (hieu ung may chu), chua san cho de to giay khong bi nhay
+const typeEls = [...document.querySelectorAll("#paper .fade")];
+typeEls.forEach(el => { el.dataset.full = el.textContent; });
+let typeTok = 0;
+function typeLetter() {
+  const tok = ++typeTok;
+  typeEls.forEach(el => { el.innerHTML = '<span></span><span style="visibility:hidden">' + el.dataset.full.replace(/</g, "&lt;") + "</span>"; });
+  let ei = 0;
+  const nextEl = () => {
+    if (tok !== typeTok || ei >= typeEls.length) return;
+    const el = typeEls[ei++], full = el.dataset.full, a = el.children[0], b = el.children[1];
+    let i = 0;
+    const tick = () => {
+      if (tok !== typeTok) return;
+      i++; a.textContent = full.slice(0, i); b.textContent = full.slice(i);
+      if (i >= full.length) return setTimeout(nextEl, 650);
+      const ch = full[i - 1];
+      setTimeout(tick, /[.!?]/.test(ch) ? 520 : /[,;:]/.test(ch) ? 280 : ch === " " ? 95 : 62);
+    };
+    tick();
+  };
+  setTimeout(nextEl, 700);
+}
+function openLetter() {
+  letterOpen = true; envHint.style.display = "none"; typeLetter();
+  letterWrap.classList.add("show"); requestAnimationFrame(() => requestAnimationFrame(() => letterWrap.classList.add("in")));
+}
+function closeLetter() {
+  letterOpen = false; typeTok++; letterWrap.classList.remove("in");
+  setTimeout(() => { if (!letterOpen) letterWrap.classList.remove("show"); }, 450);
+}
+envBtn.addEventListener("click", openLetter);
+document.getElementById("closeBtn").addEventListener("click", closeLetter);
+letterWrap.addEventListener("click", e => { if (e.target === letterWrap) closeLetter(); });
+
+const $ = id => document.getElementById(id);
+function syncButtons() {}
+function setPalette(k) { if (!PALETTES[k]) return; S.palette = k; scene = buildScene(k); syncButtons(); }
+function resetCam() { S.tilt = TILT_DEFAULT; S.zoom = 1; }
+const zoomBy = d => { S.zoom = clamp(S.zoom + d, 0.65, 1.85); };
+
+
+window.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (e.key === " ") { if (!startWrap.isConnected) S.paused = !S.paused; e.preventDefault(); }
+  else if (k === "r") S.t = 0;
+  else if (k === "b") S.bloom = !S.bloom;
+  else if (k === "s") S.blizzard = !S.blizzard;
+  else if (k === "c") resetCam();
+  else if (k === "m") (letterOpen ? closeLetter() : openLetter());
+  else if (e.key === "Escape" && letterOpen) closeLetter();
+  else if (PALETTES[k]) setPalette(k);
+  syncButtons();
+});
+
+// keo chuot / cham de xoay, 2 ngon tay de zoom
+const pointers = new Map(); let pinch0 = 0, zoom0 = 1;
+view.addEventListener("pointerdown", e => {
+  view.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) S.drag = { x: e.clientX, y: e.clientY, a: S.angle, t: S.tilt };
+  if (pointers.size === 2) { const [p, q] = [...pointers.values()]; pinch0 = Math.hypot(p.x - q.x, p.y - q.y); zoom0 = S.zoom; S.drag = null; }
+});
+view.addEventListener("pointermove", e => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const scale = W / view.getBoundingClientRect().width;
+  if (pointers.size === 2 && pinch0) { const [p, q] = [...pointers.values()]; S.zoom = clamp(zoom0 * Math.hypot(p.x - q.x, p.y - q.y) / pinch0, 0.65, 1.85); }
+  else if (S.drag) { S.angle = S.drag.a + (e.clientX - S.drag.x) * scale * 0.008; S.tilt = clamp(S.drag.t + (e.clientY - S.drag.y) * scale * 0.006, -0.25, 0.85); }
+});
+const endPtr = e => { pointers.delete(e.pointerId); if (pointers.size === 0) S.drag = null; if (pointers.size < 2) pinch0 = 0; };
+view.addEventListener("pointerup", endPtr); view.addEventListener("pointercancel", endPtr);
+view.addEventListener("wheel", e => { zoomBy(e.deltaY < 0 ? 0.08 : -0.08); e.preventDefault(); }, { passive: false });
+
+// --- man hinh bat dau + nhac nen (trinh duyet chi cho phat nhac sau khi nguoi xem cham vao trang) ---
+const bgm = document.getElementById("bgm"), startWrap = document.getElementById("startWrap"), muteBtn = document.getElementById("muteBtn");
+bgm.volume = 0.7; S.paused = true;                       // cay chi bat dau dung khi bam "Cham de bat dau"
+function startShow() {
+  const pr = bgm.play(); if (pr && pr.catch) pr.catch(() => {});
+  try { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); } catch (e) {}
+  S.paused = false; S.t = 0; startWrap.classList.add("gone"); setTimeout(() => startWrap.remove(), 1000);
+}
+startWrap.addEventListener("click", startShow);
+muteBtn.addEventListener("click", () => { bgm.muted = !bgm.muted; muteBtn.textContent = bgm.muted ? "🔇" : "🔊"; });
+
+let last = performance.now();
+function frame(now) {
+  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (S.paused) dt = 0;
+  S.t += dt;
+  if (!envShown && S.t >= ENV_DELAY) { envShown = true; envBtn.classList.add("ready"); envHint.classList.add("ready"); }
+  if (!S.drag && pointers.size === 0) S.angle += dt * 0.45;
+  const mul = S.blizzard ? 1.8 : 1.0, p = snow.p;
+  for (let i = 0; i < snow.n; i++) {
+    p[i * 3 + 1] -= snow.fall[i] * mul * dt;
+    p[i * 3] += (Math.sin(S.t * 1.25 + snow.ph[i]) * 0.16 * mul + Math.sin(S.t * 0.42) * 0.2) * dt;
+    if (p[i * 3 + 1] < BASE_Y - 0.1) { p[i * 3 + 1] = 2.55; p[i * 3] = uni(-3.4, 3.4); }
+  }
+  render(scene, snow, S, PALETTES[S.palette]);
+  requestAnimationFrame(frame);
+}
+$("loading").remove();
+syncButtons();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
